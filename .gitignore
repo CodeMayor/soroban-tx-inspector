@@ -4,6 +4,7 @@
 # next.js build output
 /.next/
 /out/
+AGENTS.md
 
 # env files \u2014 never commit real environment values
 .env
