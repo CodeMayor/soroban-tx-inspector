@@ -6,7 +6,7 @@
 /out/
 AGENTS.md
 
-# env files \u2014 never commit real environment values
+# env files - never commit real environment values
 .env
 .env*.local
 

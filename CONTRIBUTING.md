@@ -3,7 +3,7 @@
 Thanks for considering a contribution. This project is intentionally small
 in scope: a read-only tool that simulates Soroban transactions and shows
 their cost. Keeping the trust model simple (no keys, no signing, no
-submission) is a feature, not a limitation \u2014 please raise a discussion issue
+submission) is a feature, not a limitation - please raise a discussion issue
 before adding anything that changes that.
 
 ## Getting set up
@@ -41,5 +41,5 @@ All five run in CI, so it's worth checking locally first.
 ## Reporting bugs vs. security issues
 
 Regular bugs: open a GitHub issue.
-Security vulnerabilities: see [SECURITY.md](./SECURITY.md) \u2014 please don't
+Security vulnerabilities: see [SECURITY.md](./SECURITY.md) - please don't
 file those as public issues.

@@ -5,7 +5,7 @@
 This tool is read-only by design:
 
 - It never asks for, stores, or transmits a secret key.
-- It never signs or submits a transaction \u2014 it only calls the network's
+- It never signs or submits a transaction - it only calls the network's
   `simulateTransaction` RPC method against an already-built envelope.
 - All input from the browser (transaction XDR, network selection) is
   validated server-side with a strict schema before it reaches the Stellar
@@ -15,13 +15,13 @@ This tool is read-only by design:
 
 If a future contribution adds signing, submission, or any handling of secret
 keys, that is a new trust boundary and should get its own security review
-before merging \u2014 not be added incrementally to this read-only tool.
+before merging - not be added incrementally to this read-only tool.
 
 ## Reporting a vulnerability
 
 Please do not open a public GitHub issue for security vulnerabilities.
 Instead, use GitHub's private vulnerability reporting
-(Security tab \u2192 "Report a vulnerability") on this repository, or email the
+(Security tab > "Report a vulnerability") on this repository, or email the
 maintainer directly (see the repository's contact info). Include:
 
 - A description of the issue and its potential impact
