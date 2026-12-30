@@ -13,11 +13,17 @@ signing, no submission.
 
 ## Quick start
 
+Requires Node.js 20.19 or later.
+
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 npm run dev
 ```
+
+In PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`.
+The environment file is optional; the app has public testnet and futurenet
+RPC defaults.
 
 Visit http://localhost:3000, paste a testnet transaction envelope (base64
 XDR), and hit Simulate.
@@ -34,6 +40,18 @@ API route (Next.js server)
    \u2502  3. parse XDR + call Soroban RPC simulateTransaction
    \u25bc
 Soroban RPC (public testnet/futurenet endpoint)
+```
+
+## Checks
+
+Run the same checks as CI before opening a PR:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run audit
+npm run build
 ```
 
 ## Security
