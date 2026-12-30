@@ -8,6 +8,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "audit": "npm audit --audit-level=moderate"
@@ -20,15 +21,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "20.14.10",
+    "@types/node": "^20.19.43",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
     "eslint": "^9.0.0",
     "eslint-config-next": "^16.5.3",
-    "typescript": "5.5.3"
+    "typescript": "5.5.3",
+    "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=18.18.0"
+    "node": ">=20.19.0"
   },
   "overrides": {
     "axios": "^1.23.0"

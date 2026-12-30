@@ -23,11 +23,12 @@ Open http://localhost:3000 and paste a testnet transaction XDR to try it.
 ```bash
 npm run lint
 npm run typecheck
+npm run test
 npm run audit
 npm run build
 ```
 
-All four run in CI, so it's worth checking locally first.
+All five run in CI, so it's worth checking locally first.
 
 ## Good first issues
 

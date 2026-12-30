@@ -25,12 +25,14 @@ const RPC_TIMEOUT_MS = 10_000;
 export class SimulationError extends Error {}
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timeout: ReturnType<typeof setTimeout>;
+
   return Promise.race([
     promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new SimulationError('The network took too long to respond.')), ms),
-    ),
-  ]);
+    new Promise<T>((_, reject) => {
+      timeout = setTimeout(() => reject(new SimulationError('The network took too long to respond.')), ms);
+    }),
+  ]).finally(() => clearTimeout(timeout));
 }
 
 export async function simulateTransaction({ xdr, network }: SimulateRequest) {

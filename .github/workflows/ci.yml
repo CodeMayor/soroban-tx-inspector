@@ -29,6 +29,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Test
+        run: npm run test
+
       - name: Audit dependencies (fails on moderate+ vulnerabilities)
         run: npm run audit
 

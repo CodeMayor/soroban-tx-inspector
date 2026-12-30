@@ -24,7 +24,7 @@ export const transactionXdrSchema = z
 
 // Stellar public keys (G...) and contract IDs (C...) are 56-character
 // base32 strings (StrKey encoding).
-const STRKEY_PATTERN = /^[A-Z2-7]{56}$/;
+const STRKEY_PATTERN = /^[GC][A-Z2-7]{55}$/;
 
 export const strKeySchema = z
   .string()
