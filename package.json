@@ -2,7 +2,7 @@
   "name": "soroban-tx-inspector",
   "version": "0.1.0",
   "private": true,
-  "description": "Paste a Soroban/Stellar transaction and get a plain-English simulation: fees, resource usage, and what it does.",
+  "description": "Preview a Soroban transaction's simulated minimum resource fee before signing or submitting it.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",

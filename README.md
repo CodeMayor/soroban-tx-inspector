@@ -1,7 +1,7 @@
 # Soroban Tx Inspector
 
-Paste a Soroban transaction envelope, see what it actually costs and does -
-before you sign or submit anything.
+Paste a Soroban transaction envelope to see its simulated minimum resource
+fee, checked ledger, and return-value status before you sign or submit anything.
 
 ## Why
 
@@ -68,9 +68,8 @@ npm run build
   (`src/lib/validation.ts`) before touching the SDK or network.
 - **Rate limiting.** The API route limits requests per client
   (`src/lib/rateLimit.ts`).
-- **No leaked internals.** Errors returned to the client are always generic,
-  human-readable messages - raw exceptions and stack traces are logged
-  server-side only.
+- **Clear simulation errors.** Unexpected errors return a generic message;
+  simulation errors from the network are shown as-is.
 - **Security headers.** CSP, X-Frame-Options, and related headers are set
   in `next.config.js`.
 - **CI-enforced dependency audit.** `npm audit` runs on every push and PR;

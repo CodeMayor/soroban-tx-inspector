@@ -7,7 +7,7 @@ const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], var
 
 export const metadata: Metadata = {
   title: 'Soroban Tx Inspector',
-  description: 'Paste a transaction, see what it actually costs and does — before you sign anything.',
+  description: 'Preview a Soroban transaction with its simulated minimum resource fee, checked ledger, and return-value status before signing or submitting it.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

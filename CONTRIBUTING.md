@@ -35,7 +35,7 @@ All five run in CI, so it's worth checking locally first.
 - Add support for mainnet (read-only fee display only, no submission).
 - Show a human-readable summary of what operations a transaction contains.
 - Add a "copy as curl" button so people can hit the API directly.
-- Write tests for `src/lib/validation.ts` and `src/lib/stellar.ts`.
+- Add UI tests for form validation, loading, and simulation receipt states.
 - Improve mobile layout for the receipt breakdown.
 
 ## Reporting bugs vs. security issues
