@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Space_Grotesk, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 
@@ -7,10 +8,11 @@ const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], var
 
 export const metadata: Metadata = {
   title: 'Soroban Tx Inspector',
-  description: 'Preview a Soroban transaction with its simulated minimum resource fee, checked ledger, and return-value status before signing or submitting it.',
+  description: 'Decode and simulate Soroban transactions to inspect estimated fees, resource budgets, ledger footprint, and authorization before signing or submitting.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  await connection();
   return (
     <html lang="en" className={`${grotesk.variable} ${plexMono.variable}`} suppressHydrationWarning>
       <body suppressHydrationWarning>{children}</body>

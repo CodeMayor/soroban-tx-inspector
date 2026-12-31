@@ -6,7 +6,7 @@ This tool is read-only by design:
 
 - It never asks for, stores, or transmits a secret key.
 - It never signs or submits a transaction - it only calls the network's
-  `simulateTransaction` RPC method against an already-built envelope.
+  `simulateTransaction`, `getFeeStats`, and `getLedgerEntries` RPC methods.
 - All input from the browser (transaction XDR, network selection) is
   validated server-side with a strict schema before it reaches the Stellar
   SDK or any network call. See `src/lib/validation.ts`.
@@ -17,6 +17,11 @@ This tool is read-only by design:
   metadata; it does not receive the browser's IP address from this server-side
   request. Do not paste transaction data you are not comfortable sharing with
   the selected provider.
+- User-provided custom RPC URLs are not enabled. The app uses configured
+  public network endpoints.
+- The browser's recent-history feature stores only a SHA-256 hash and a short
+  XDR snippet for the last five successful simulations in local storage; it
+  does not persist full transaction envelopes.
 - API request bodies are capped at 16 KiB before JSON parsing, and transaction
   XDR is separately capped at 15,000 characters before SDK parsing.
 

@@ -1,4 +1,4 @@
-import { rpc, TransactionBuilder, Networks } from '@stellar/stellar-sdk';
+import { inspectAuthEntry, Networks, rpc, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import type { SimulateRequest } from './validation';
 
 /**
@@ -38,6 +38,45 @@ export class RpcUnavailableError extends Error {
   ) {
     super(message);
   }
+}
+
+function makeConfigSettingKey(configSettingId: xdr.ConfigSettingId) {
+  return xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId }));
+}
+
+async function fetchResourceLimits(server: rpc.Server) {
+  const keys = [
+    makeConfigSettingKey(xdr.ConfigSettingId.configSettingContractComputeV0),
+    makeConfigSettingKey(xdr.ConfigSettingId.configSettingContractLedgerCostV0),
+  ];
+  const { entries } = await server.getLedgerEntries(...keys);
+  const compute = entries.find(
+    (entry) =>
+      entry.val.type === 'configSetting' &&
+      entry.val.configSetting.type === 'configSettingContractComputeV0',
+  );
+  const ledgerCost = entries.find(
+    (entry) =>
+      entry.val.type === 'configSetting' &&
+      entry.val.configSetting.type === 'configSettingContractLedgerCostV0',
+  );
+
+  if (
+    !compute ||
+    compute.val.type !== 'configSetting' ||
+    compute.val.configSetting.type !== 'configSettingContractComputeV0' ||
+    !ledgerCost ||
+    ledgerCost.val.type !== 'configSetting' ||
+    ledgerCost.val.configSetting.type !== 'configSettingContractLedgerCostV0'
+  ) {
+    throw new Error('The network did not return Soroban transaction resource limits.');
+  }
+
+  return {
+    cpuInstructions: compute.val.configSetting.contractCompute.txMaxInstructions.toString(),
+    diskReadBytes: ledgerCost.val.configSetting.contractLedgerCost.txMaxDiskReadBytes,
+    writeBytes: ledgerCost.val.configSetting.contractLedgerCost.txMaxWriteBytes,
+  };
 }
 
 function getRpcHttpStatus(error: unknown): number | undefined {
@@ -118,9 +157,10 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
     throw new SimulationError('Could not parse that as a valid transaction envelope for this network.');
   }
 
-  const [simulationResult, feeStatsResult] = await Promise.allSettled([
+  const [simulationResult, feeStatsResult, limitsResult] = await Promise.allSettled([
     withTimeout(server.simulateTransaction(transaction), RPC_TIMEOUT_MS),
     withTimeout(server.getFeeStats(), RPC_TIMEOUT_MS),
+    withTimeout(fetchResourceLimits(server), RPC_TIMEOUT_MS),
   ]);
   if (simulationResult.status === 'rejected') {
     if (simulationResult.reason instanceof SimulationError) {
@@ -174,9 +214,27 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
   }
 
   const resources = response.transactionData.build().resources;
+  const footprint = resources.footprint;
   const signatureCount =
     transaction.signatures.length +
     ('innerTransaction' in transaction ? transaction.innerTransaction.signatures.length : 0);
+  const rawResponse = JSON.parse(
+    JSON.stringify({ ...response, transactionData: response.transactionData.build() }),
+  ) as unknown;
+  const authEntries = response.result?.auth.map((entry) => entry.toJson()) ?? [];
+  const authSigners =
+    response.result?.auth.map((entry) => {
+      const details = inspectAuthEntry(entry);
+      return {
+        credentialType: details.credentialType,
+        authorizingAddress: details.address,
+        signers: details.signers.map(({ address, signed }) => ({ address, signed })),
+        signatureExpirationLedger: details.signatureExpirationLedger,
+      };
+    }) ?? [];
+  if (limitsResult.status === 'rejected') {
+    console.error('Could not load current Soroban resource limits:', limitsResult.reason);
+  }
 
   return {
     minResourceFee: response.minResourceFee,
@@ -187,6 +245,19 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
       diskReadBytes: resources.diskReadBytes,
       writeBytes: resources.writeBytes,
     },
+    ...(limitsResult.status === 'fulfilled'
+      ? { resourceLimits: limitsResult.value }
+      : {
+          resourceLimitsError:
+            'The current network resource limits could not be loaded; budget bars are unavailable.',
+        }),
+    footprint: {
+      readOnly: footprint.readOnly.map((key) => ({ xdr: key.toXdr('base64'), json: key.toJson() })),
+      readWrite: footprint.readWrite.map((key) => ({ xdr: key.toXdr('base64'), json: key.toJson() })),
+    },
+    authEntries,
+    authSigners,
+    rawResponse,
     signatureCount,
     result:
       'result' in response && response.result

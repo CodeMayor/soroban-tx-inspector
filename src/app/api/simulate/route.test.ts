@@ -36,6 +36,11 @@ describe('/api/simulate', () => {
       totalFeeEstimate: '6251',
       latestLedger: 123,
       resourceUsage: { cpuInstructions: 42, diskReadBytes: 512, writeBytes: 64 },
+      resourceLimits: { cpuInstructions: '400000000', diskReadBytes: 200_000, writeBytes: 132_096 },
+      footprint: { readOnly: [], readWrite: [] },
+      authEntries: [],
+      authSigners: [],
+      rawResponse: {},
       signatureCount: 0,
       result: { hasReturnValue: true },
     };

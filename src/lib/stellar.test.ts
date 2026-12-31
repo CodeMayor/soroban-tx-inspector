@@ -1,32 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { fromXDRMock, getFeeStatsMock, isSimulationErrorMock, serverMock, simulateRpcMock } = vi.hoisted(() => {
+const {
+  fromXDRMock,
+  getFeeStatsMock,
+  getLedgerEntriesMock,
+  isSimulationErrorMock,
+  serverMock,
+  simulateRpcMock,
+} = vi.hoisted(() => {
   const simulateRpcMock = vi.fn();
   const getFeeStatsMock = vi.fn();
+  const getLedgerEntriesMock = vi.fn();
 
   return {
     fromXDRMock: vi.fn(),
     getFeeStatsMock,
+    getLedgerEntriesMock,
     isSimulationErrorMock: vi.fn(),
     serverMock: vi.fn(function ServerMock() {
-      return { getFeeStats: getFeeStatsMock, simulateTransaction: simulateRpcMock };
+      return {
+        getFeeStats: getFeeStatsMock,
+        getLedgerEntries: getLedgerEntriesMock,
+        simulateTransaction: simulateRpcMock,
+      };
     }),
     simulateRpcMock,
   };
 });
 
-vi.mock('@stellar/stellar-sdk', () => ({
-  Networks: {
-    FUTURENET: 'futurenet-passphrase',
-    PUBLIC: 'mainnet-passphrase',
-    TESTNET: 'testnet-passphrase',
-  },
-  TransactionBuilder: { fromXDR: fromXDRMock },
-  rpc: {
-    Api: { isSimulationError: isSimulationErrorMock },
-    Server: serverMock,
-  },
-}));
+vi.mock('@stellar/stellar-sdk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@stellar/stellar-sdk')>();
+
+  return {
+    ...actual,
+    Networks: {
+      FUTURENET: 'futurenet-passphrase',
+      PUBLIC: 'mainnet-passphrase',
+      TESTNET: 'testnet-passphrase',
+    },
+    TransactionBuilder: { fromXDR: fromXDRMock },
+    rpc: {
+      ...actual.rpc,
+      Api: { ...actual.rpc.Api, isSimulationError: isSimulationErrorMock },
+      Server: serverMock,
+    },
+  };
+});
 
 import { RpcUnavailableError, SimulationError, simulateTransaction } from './stellar';
 
@@ -38,6 +57,28 @@ describe('simulateTransaction', () => {
     getFeeStatsMock.mockResolvedValue({
       sorobanInclusionFee: { p50: '100', transactionCount: '10' },
     });
+    getLedgerEntriesMock.mockResolvedValue({
+      entries: [
+        {
+          val: {
+            type: 'configSetting',
+            configSetting: {
+              type: 'configSettingContractComputeV0',
+              contractCompute: { txMaxInstructions: 400_000_000n },
+            },
+          },
+        },
+        {
+          val: {
+            type: 'configSetting',
+            configSetting: {
+              type: 'configSettingContractLedgerCostV0',
+              contractLedgerCost: { txMaxDiskReadBytes: 200_000, txMaxWriteBytes: 132_096 },
+            },
+          },
+        },
+      ],
+    });
   });
 
   it('parses with the selected network and returns simulation details', async () => {
@@ -45,17 +86,32 @@ describe('simulateTransaction', () => {
       minResourceFee: '6151',
       latestLedger: 6508112,
       transactionData: {
-        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+        build: () => ({
+          resources: {
+            instructions: 42,
+            diskReadBytes: 512,
+            writeBytes: 64,
+            footprint: { readOnly: [], readWrite: [] },
+          },
+        }),
       },
-      result: { retval: { type: 'scvString' } },
+      result: { auth: [], retval: { type: 'scvString' } },
     });
 
-    await expect(simulateTransaction({ xdr: 'AAAA', network: 'testnet' })).resolves.toEqual({
+    await expect(simulateTransaction({ xdr: 'AAAA', network: 'testnet' })).resolves.toMatchObject({
       minResourceFee: '6151',
       latestLedger: 6508112,
       inclusionFeeEstimate: '100',
       totalFeeEstimate: '6251',
       resourceUsage: { cpuInstructions: 42, diskReadBytes: 512, writeBytes: 64 },
+      resourceLimits: {
+        cpuInstructions: '400000000',
+        diskReadBytes: 200_000,
+        writeBytes: 132_096,
+      },
+      footprint: { readOnly: [], readWrite: [] },
+      authEntries: [],
+      authSigners: [],
       signatureCount: 0,
       result: { hasReturnValue: true },
     });
@@ -68,7 +124,14 @@ describe('simulateTransaction', () => {
       minResourceFee: '6151',
       latestLedger: 6508112,
       transactionData: {
-        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+        build: () => ({
+          resources: {
+            instructions: 42,
+            diskReadBytes: 512,
+            writeBytes: 64,
+            footprint: { readOnly: [], readWrite: [] },
+          },
+        }),
       },
     });
 
@@ -89,7 +152,14 @@ describe('simulateTransaction', () => {
       minResourceFee: '6151',
       latestLedger: 6508112,
       transactionData: {
-        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+        build: () => ({
+          resources: {
+            instructions: 42,
+            diskReadBytes: 512,
+            writeBytes: 64,
+            footprint: { readOnly: [], readWrite: [] },
+          },
+        }),
       },
     });
 
@@ -103,7 +173,14 @@ describe('simulateTransaction', () => {
       minResourceFee: '6151',
       latestLedger: 6508112,
       transactionData: {
-        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+        build: () => ({
+          resources: {
+            instructions: 42,
+            diskReadBytes: 512,
+            writeBytes: 64,
+            footprint: { readOnly: [], readWrite: [] },
+          },
+        }),
       },
     });
     getFeeStatsMock.mockRejectedValue(new Error('fee stats unavailable'));
@@ -161,7 +238,14 @@ describe('simulateTransaction', () => {
         minResourceFee: '100',
         latestLedger: 123,
         transactionData: {
-          build: () => ({ resources: { instructions: 1, diskReadBytes: 2, writeBytes: 3 } }),
+          build: () => ({
+            resources: {
+              instructions: 1,
+              diskReadBytes: 2,
+              writeBytes: 3,
+              footprint: { readOnly: [], readWrite: [] },
+            },
+          }),
         },
       });
 
