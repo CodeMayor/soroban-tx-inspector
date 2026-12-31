@@ -65,6 +65,9 @@ npm run build
   envelope; it never asks for or handles a signing key.
 - **No signing or submission.** Only the read-only `simulateTransaction` RPC
   and `getFeeStats` RPC calls are used.
+- **RPC privacy.** The XDR is sent to this app and forwarded to the selected
+  network's Soroban RPC provider. That provider sees the XDR and the app
+  server's request metadata, not your browser IP.
 - **Fee estimate.** The estimated total combines the simulated minimum
   resource fee with the recent median Soroban inclusion fee; actual fees can
   vary with network conditions.

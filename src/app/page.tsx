@@ -115,6 +115,11 @@ export default function Home() {
           This tool never asks for a secret key and never signs or submits anything. It only reads
           an existing envelope and asks the network what it would cost to run.
         </p>
+        <p className="hint privacy-note">
+          The transaction XDR is sent to this app and forwarded to the selected network&apos;s Soroban
+          RPC provider for simulation. The RPC provider receives the XDR and this server&apos;s request
+          metadata, not your browser IP.
+        </p>
       </form>
 
       {error && (

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkRateLimit } from '@/lib/rateLimit';
-import { SimulationError, simulateTransaction } from '@/lib/stellar';
+import { RpcUnavailableError, SimulationError, simulateTransaction } from '@/lib/stellar';
 
 vi.mock('@/lib/rateLimit', () => ({
   checkRateLimit: vi.fn(() => ({ allowed: true })),
@@ -58,6 +58,14 @@ describe('/api/simulate', () => {
     expect(simulateTransaction).not.toHaveBeenCalled();
   });
 
+  it('rejects request bodies larger than the parsing limit', async () => {
+    const response = await POST(makeRequest(JSON.stringify({ xdr: 'A'.repeat(17_000) })));
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: 'Request body is too large.' });
+    expect(simulateTransaction).not.toHaveBeenCalled();
+  });
+
   it('returns 429 with a retry delay when rate limited', async () => {
     vi.mocked(checkRateLimit).mockReturnValue({ allowed: false, retryAfterMs: 2500 });
 
@@ -83,6 +91,24 @@ describe('/api/simulate', () => {
     });
     expect(log).toHaveBeenCalled();
     log.mockRestore();
+  });
+
+  it('returns retry guidance when the upstream RPC is unavailable', async () => {
+    vi.mocked(simulateTransaction).mockRejectedValue(
+      new RpcUnavailableError(
+        'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+        503,
+        12,
+      ),
+    );
+
+    const response = await POST(makeRequest(JSON.stringify({ xdr: 'AAAA' })));
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Retry-After')).toBe('12');
+    expect(await response.json()).toEqual({
+      error: 'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+    });
   });
 
   it('rejects unsupported methods', async () => {

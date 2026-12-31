@@ -200,3 +200,7 @@ button:disabled {
   margin-top: 8px;
   line-height: 1.5;
 }
+
+.privacy-note {
+  margin-top: 12px;
+}

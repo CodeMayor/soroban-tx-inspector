@@ -6,6 +6,8 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   // Don't leak the current URL to third parties on outbound links.
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // Vercel serves the production app over HTTPS; browsers ignore HSTS over HTTP.
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
   // Lock down which browser features this app can request.
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   // Only allow scripts/styles/connections we actually need.

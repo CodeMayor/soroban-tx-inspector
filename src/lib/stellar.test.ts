@@ -28,7 +28,7 @@ vi.mock('@stellar/stellar-sdk', () => ({
   },
 }));
 
-import { SimulationError, simulateTransaction } from './stellar';
+import { RpcUnavailableError, SimulationError, simulateTransaction } from './stellar';
 
 describe('simulateTransaction', () => {
   beforeEach(() => {
@@ -140,6 +140,20 @@ describe('simulateTransaction', () => {
     expect(serverMock).toHaveBeenCalledWith('https://rpc-futurenet.stellar.org', { allowHttp: false });
   });
 
+  it('maps upstream rate limits to an unavailable error with retry guidance', async () => {
+    simulateRpcMock.mockRejectedValue(
+      Object.assign(new Error('Upstream response'), {
+        response: { status: 429, headers: new Headers({ 'retry-after': '17' }) },
+      }),
+    );
+
+    await expect(simulateTransaction({ xdr: 'AAAA', network: 'mainnet' })).rejects.toMatchObject({
+      message: 'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+      status: 503,
+      retryAfterSeconds: 17,
+    } satisfies Partial<RpcUnavailableError>);
+  });
+
   it('clears the timeout timer after a successful RPC response', async () => {
     vi.useFakeTimers();
     try {
@@ -165,7 +179,10 @@ describe('simulateTransaction', () => {
       simulateRpcMock.mockReturnValue(new Promise(() => {}));
 
       const simulation = simulateTransaction({ xdr: 'AAAA', network: 'testnet' });
-      const timeoutAssertion = expect(simulation).rejects.toThrow('The network took too long to respond.');
+      const timeoutAssertion = expect(simulation).rejects.toMatchObject({
+        message: 'The RPC endpoint did not respond in time. Please try again shortly.',
+        status: 504,
+      });
       await vi.advanceTimersByTimeAsync(10_000);
 
       await timeoutAssertion;

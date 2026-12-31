@@ -12,6 +12,13 @@ This tool is read-only by design:
   SDK or any network call. See `src/lib/validation.ts`.
 - API responses never forward raw exception messages or stack traces to the
   client. See `src/app/api/simulate/route.ts`.
+- Transaction XDR is sent to this app and forwarded to the selected Soroban
+  RPC provider. The provider can see the XDR and the app server's request
+  metadata; it does not receive the browser's IP address from this server-side
+  request. Do not paste transaction data you are not comfortable sharing with
+  the selected provider.
+- API request bodies are capped at 16 KiB before JSON parsing, and transaction
+  XDR is separately capped at 15,000 characters before SDK parsing.
 
 If a future contribution adds signing, submission, or any handling of secret
 keys, that is a new trust boundary and should get its own security review

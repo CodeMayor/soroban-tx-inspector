@@ -30,6 +30,70 @@ const FEE_ESTIMATE_UNAVAILABLE =
 
 export class SimulationError extends Error {}
 
+export class RpcUnavailableError extends Error {
+  constructor(
+    message: string,
+    readonly status: 502 | 503 | 504,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(message);
+  }
+}
+
+function getRpcHttpStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null || !('response' in error)) {
+    return undefined;
+  }
+  const response = error.response;
+  return typeof response === 'object' && response !== null && 'status' in response &&
+    typeof response.status === 'number'
+    ? response.status
+    : undefined;
+}
+
+function getRetryAfterSeconds(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null || !('response' in error)) {
+    return undefined;
+  }
+  const response = error.response;
+  if (typeof response !== 'object' || response === null || !('headers' in response)) {
+    return undefined;
+  }
+  const headers = response.headers;
+  const retryAfter =
+    headers instanceof Headers
+      ? headers.get('retry-after')
+      : typeof headers === 'object' && headers !== null && 'get' in headers &&
+          typeof headers.get === 'function'
+        ? headers.get('retry-after')
+        : undefined;
+
+  if (typeof retryAfter !== 'string' || !/^\d+$/.test(retryAfter)) {
+    return undefined;
+  }
+
+  return Math.max(1, Math.min(Number(retryAfter), 60));
+}
+
+function mapRpcFailure(error: unknown): RpcUnavailableError {
+  const status = getRpcHttpStatus(error);
+  if (status === 429) {
+    return new RpcUnavailableError(
+      'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+      503,
+      getRetryAfterSeconds(error) ?? 5,
+    );
+  }
+  if (status !== undefined && status >= 400 && status < 500) {
+    return new RpcUnavailableError('The RPC endpoint rejected the request.', 502);
+  }
+  return new RpcUnavailableError(
+    'The RPC endpoint is temporarily unavailable. Please try again shortly.',
+    503,
+    5,
+  );
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timeout: ReturnType<typeof setTimeout>;
 
@@ -59,7 +123,17 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
     withTimeout(server.getFeeStats(), RPC_TIMEOUT_MS),
   ]);
   if (simulationResult.status === 'rejected') {
-    throw simulationResult.reason;
+    if (simulationResult.reason instanceof SimulationError) {
+      if (simulationResult.reason.message === 'The network took too long to respond.') {
+        throw new RpcUnavailableError(
+          'The RPC endpoint did not respond in time. Please try again shortly.',
+          504,
+          5,
+        );
+      }
+      throw simulationResult.reason;
+    }
+    throw mapRpcFailure(simulationResult.reason);
   }
   const response = simulationResult.value;
 
