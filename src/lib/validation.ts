@@ -34,7 +34,8 @@ export const strKeySchema = z
     message: 'Expected a 56-character Stellar address (starts with G or C).',
   });
 
-export const networkSchema = z.enum(['testnet', 'futurenet']);
+export const networkSchema = z.enum(['testnet', 'futurenet', 'mainnet']);
+export type Network = z.infer<typeof networkSchema>;
 
 export const simulateRequestSchema = z.object({
   xdr: transactionXdrSchema,

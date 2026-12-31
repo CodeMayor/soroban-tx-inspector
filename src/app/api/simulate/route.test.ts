@@ -30,7 +30,15 @@ describe('/api/simulate', () => {
   });
 
   it('returns successful simulation data and applies the request defaults', async () => {
-    const result = { minResourceFee: '6151', latestLedger: 123, cost: undefined, result: { hasReturnValue: true } };
+    const result = {
+      minResourceFee: '6151',
+      inclusionFeeEstimate: '100',
+      totalFeeEstimate: '6251',
+      latestLedger: 123,
+      resourceUsage: { cpuInstructions: 42, diskReadBytes: 512, writeBytes: 64 },
+      signatureCount: 0,
+      result: { hasReturnValue: true },
+    };
     vi.mocked(simulateTransaction).mockResolvedValue(result);
 
     const response = await POST(makeRequest(JSON.stringify({ xdr: ' AAAA ' })));

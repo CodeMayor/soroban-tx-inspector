@@ -60,6 +60,14 @@ a {
   display: block;
   font-size: 0.9rem;
   color: var(--text-dim);
+}
+
+.field-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
   margin-bottom: 8px;
 }
 
@@ -117,6 +125,20 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.sample-link {
+  background: transparent;
+  color: var(--brass);
+  padding: 2px 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sample-link:hover {
+  color: var(--text);
+}
+
 .receipt {
   margin-top: 40px;
   border-top: 1px solid var(--line);
@@ -140,6 +162,19 @@ button:disabled {
   color: var(--text-dim);
 }
 
+.receipt-row > span:last-child {
+  max-width: 65%;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.receipt-note {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin: 12px 0 0;
+}
+
 .error-banner {
   margin-top: 24px;
   border: 1px solid var(--rust);
@@ -148,6 +183,15 @@ button:disabled {
   padding: 12px 14px;
   font-size: 0.9rem;
   line-height: 1.5;
+}
+
+.error-banner p {
+  margin: 0;
+}
+
+.error-hint {
+  color: var(--text-dim);
+  margin-top: 8px !important;
 }
 
 .hint {

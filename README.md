@@ -22,11 +22,12 @@ npm run dev
 ```
 
 In PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`.
-The environment file is optional; the app has public testnet and futurenet
-RPC defaults.
+The environment file is optional; the app has public testnet, futurenet, and
+mainnet RPC defaults.
 
-Visit http://localhost:3000, paste a testnet transaction envelope (base64
-XDR), and hit Simulate.
+Visit http://localhost:3000, choose a network, paste a transaction envelope
+(base64 XDR), and hit Simulate. Use **Try a sample Testnet XDR** to load a
+working example.
 
 ## How it works
 
@@ -37,9 +38,9 @@ Browser (React form)
 API route (Next.js server)
    |  1. rate-limit by client IP
    |  2. validate shape/charset with zod
-   |  3. parse XDR + call Soroban RPC simulateTransaction
+   |  3. parse XDR + call Soroban RPC simulateTransaction and getFeeStats
    v
-Soroban RPC (public testnet/futurenet endpoint)
+Soroban RPC (public testnet/futurenet/mainnet endpoint)
 ```
 
 ## Successful simulation
@@ -63,7 +64,12 @@ npm run build
 - **No secret keys, ever.** This tool only reads an existing transaction
   envelope; it never asks for or handles a signing key.
 - **No signing or submission.** Only the read-only `simulateTransaction` RPC
-  call is used.
+  and `getFeeStats` RPC calls are used.
+- **Fee estimate.** The estimated total combines the simulated minimum
+  resource fee with the recent median Soroban inclusion fee; actual fees can
+  vary with network conditions.
+- **Resource reporting.** CPU instruction and ledger disk-read/write budgets
+  are shown. Stellar RPC does not report VM memory usage.
 - **Input validation.** All input is checked against a strict schema
   (`src/lib/validation.ts`) before touching the SDK or network.
 - **Rate limiting.** The API route limits requests per client

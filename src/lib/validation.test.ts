@@ -19,12 +19,13 @@ describe('transactionXdrSchema', () => {
 });
 
 describe('simulateRequestSchema', () => {
-  it('defaults to testnet and rejects unknown networks', () => {
+  it('defaults to testnet, accepts mainnet, and rejects unknown networks', () => {
     expect(simulateRequestSchema.parse({ xdr: 'AAAA' })).toEqual({
       xdr: 'AAAA',
       network: 'testnet',
     });
-    expect(networkSchema.safeParse('mainnet').success).toBe(false);
+    expect(networkSchema.safeParse('mainnet').success).toBe(true);
+    expect(networkSchema.safeParse('unknown').success).toBe(false);
   });
 });
 

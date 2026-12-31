@@ -1,17 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { fromXDRMock, isSimulationErrorMock, serverMock, simulateRpcMock } = vi.hoisted(() => ({
-  fromXDRMock: vi.fn(),
-  isSimulationErrorMock: vi.fn(),
-  serverMock: vi.fn(function ServerMock() {
-    return { simulateTransaction: simulateRpcMock };
-  }),
-  simulateRpcMock: vi.fn(),
-}));
+const { fromXDRMock, getFeeStatsMock, isSimulationErrorMock, serverMock, simulateRpcMock } = vi.hoisted(() => {
+  const simulateRpcMock = vi.fn();
+  const getFeeStatsMock = vi.fn();
+
+  return {
+    fromXDRMock: vi.fn(),
+    getFeeStatsMock,
+    isSimulationErrorMock: vi.fn(),
+    serverMock: vi.fn(function ServerMock() {
+      return { getFeeStats: getFeeStatsMock, simulateTransaction: simulateRpcMock };
+    }),
+    simulateRpcMock,
+  };
+});
 
 vi.mock('@stellar/stellar-sdk', () => ({
   Networks: {
     FUTURENET: 'futurenet-passphrase',
+    PUBLIC: 'mainnet-passphrase',
     TESTNET: 'testnet-passphrase',
   },
   TransactionBuilder: { fromXDR: fromXDRMock },
@@ -26,26 +33,89 @@ import { SimulationError, simulateTransaction } from './stellar';
 describe('simulateTransaction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    fromXDRMock.mockReturnValue({ envelope: true });
+    fromXDRMock.mockReturnValue({ signatures: [] });
     isSimulationErrorMock.mockReturnValue(false);
+    getFeeStatsMock.mockResolvedValue({
+      sorobanInclusionFee: { p50: '100', transactionCount: '10' },
+    });
   });
 
   it('parses with the selected network and returns simulation details', async () => {
     simulateRpcMock.mockResolvedValue({
       minResourceFee: '6151',
       latestLedger: 6508112,
-      cost: { cpuInsns: '42' },
+      transactionData: {
+        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+      },
       result: { retval: { type: 'scvString' } },
     });
 
     await expect(simulateTransaction({ xdr: 'AAAA', network: 'testnet' })).resolves.toEqual({
       minResourceFee: '6151',
       latestLedger: 6508112,
-      cost: { cpuInsns: '42' },
+      inclusionFeeEstimate: '100',
+      totalFeeEstimate: '6251',
+      resourceUsage: { cpuInstructions: 42, diskReadBytes: 512, writeBytes: 64 },
+      signatureCount: 0,
       result: { hasReturnValue: true },
     });
     expect(fromXDRMock).toHaveBeenCalledWith('AAAA', 'testnet-passphrase');
     expect(serverMock).toHaveBeenCalledWith('https://soroban-testnet.stellar.org', { allowHttp: false });
+  });
+
+  it('uses the public mainnet endpoint and passphrase', async () => {
+    simulateRpcMock.mockResolvedValue({
+      minResourceFee: '6151',
+      latestLedger: 6508112,
+      transactionData: {
+        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+      },
+    });
+
+    await simulateTransaction({ xdr: 'AAAA', network: 'mainnet' });
+
+    expect(fromXDRMock).toHaveBeenCalledWith('AAAA', 'mainnet-passphrase');
+    expect(serverMock).toHaveBeenCalledWith('https://soroban-rpc.mainnet.stellar.gateway.fm', {
+      allowHttp: false,
+    });
+  });
+
+  it('counts signatures on both layers of a fee-bump envelope', async () => {
+    fromXDRMock.mockReturnValue({
+      signatures: [{}],
+      innerTransaction: { signatures: [{}] },
+    });
+    simulateRpcMock.mockResolvedValue({
+      minResourceFee: '6151',
+      latestLedger: 6508112,
+      transactionData: {
+        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+      },
+    });
+
+    const result = await simulateTransaction({ xdr: 'AAAA', network: 'testnet' });
+
+    expect(result.signatureCount).toBe(2);
+  });
+
+  it('keeps simulation results when fee statistics are unavailable', async () => {
+    simulateRpcMock.mockResolvedValue({
+      minResourceFee: '6151',
+      latestLedger: 6508112,
+      transactionData: {
+        build: () => ({ resources: { instructions: 42, diskReadBytes: 512, writeBytes: 64 } }),
+      },
+    });
+    getFeeStatsMock.mockRejectedValue(new Error('fee stats unavailable'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await simulateTransaction({ xdr: 'AAAA', network: 'testnet' });
+
+    expect(result.minResourceFee).toBe('6151');
+    expect(result.totalFeeEstimate).toBeUndefined();
+    expect(result.feeEstimateError).toContain('total fee estimate is omitted');
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it('maps XDR parsing failures to a safe simulation error', async () => {
@@ -76,6 +146,9 @@ describe('simulateTransaction', () => {
       simulateRpcMock.mockResolvedValue({
         minResourceFee: '100',
         latestLedger: 123,
+        transactionData: {
+          build: () => ({ resources: { instructions: 1, diskReadBytes: 2, writeBytes: 3 } }),
+        },
       });
 
       await simulateTransaction({ xdr: 'AAAA', network: 'testnet' });
