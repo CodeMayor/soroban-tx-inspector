@@ -190,7 +190,7 @@ describe('simulateTransaction', () => {
 
     expect(result.minResourceFee).toBe('6151');
     expect(result.totalFeeEstimate).toBeUndefined();
-    expect(result.feeEstimateError).toContain('total fee estimate is omitted');
+    expect(result.feeEstimateError).toContain('total fee estimate omitted');
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });
@@ -201,7 +201,7 @@ describe('simulateTransaction', () => {
     });
 
     await expect(simulateTransaction({ xdr: 'AAAA', network: 'testnet' })).rejects.toThrow(
-      new SimulationError('Could not parse that as a valid transaction envelope for this network.'),
+      new SimulationError('Invalid XDR envelope for the selected network.'),
     );
     expect(simulateRpcMock).not.toHaveBeenCalled();
   });
@@ -225,7 +225,7 @@ describe('simulateTransaction', () => {
     );
 
     await expect(simulateTransaction({ xdr: 'AAAA', network: 'mainnet' })).rejects.toMatchObject({
-      message: 'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+      message: 'RPC endpoint is rate-limited. Retry shortly.',
       status: 503,
       retryAfterSeconds: 17,
     } satisfies Partial<RpcUnavailableError>);
@@ -264,7 +264,7 @@ describe('simulateTransaction', () => {
 
       const simulation = simulateTransaction({ xdr: 'AAAA', network: 'testnet' });
       const timeoutAssertion = expect(simulation).rejects.toMatchObject({
-        message: 'The RPC endpoint did not respond in time. Please try again shortly.',
+        message: 'RPC timeout. Retry in a few seconds.',
         status: 504,
       });
       await vi.advanceTimersByTimeAsync(10_000);

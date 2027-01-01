@@ -68,6 +68,7 @@ function formatArgument(value: unknown): string {
 export function decodeEnvelope(xdr: string, network: Network): DecodedEnvelope {
   const parsed = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASES[network]);
   const isFeeBump = parsed instanceof FeeBumpTransaction;
+  // Operations and sequence are on the inner transaction; fee-bump signatures are on the wrapper.
   const transaction = isFeeBump ? parsed.innerTransaction : parsed;
   const signatureCount =
     parsed.signatures.length + (isFeeBump ? parsed.innerTransaction.signatures.length : 0);

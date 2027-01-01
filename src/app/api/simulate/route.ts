@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const rateLimit = checkRateLimit(clientKey);
   if (!rateLimit.allowed) {
     return NextResponse.json(
-      { error: 'Too many requests. Please wait a moment and try again.' },
+      { error: 'Too many requests. Retry shortly.' },
       { status: 429, headers: { 'Retry-After': String(Math.ceil((rateLimit.retryAfterMs ?? 1000) / 1000)) } },
     );
   }
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
   try {
     requestBody = await readJsonBody(req);
   } catch {
-    return NextResponse.json({ error: 'Could not read the request body.' }, { status: 400 });
+    return NextResponse.json({ error: 'Could not read request body.' }, { status: 400 });
   }
   if (requestBody.tooLarge) {
     return NextResponse.json({ error: 'Request body is too large.' }, { status: 413 });
@@ -87,16 +87,12 @@ export async function POST(req: NextRequest) {
     if (err instanceof SimulationError) {
       return NextResponse.json({ error: err.message }, { status: 422 });
     }
-    // Deliberately generic: never forward raw exception messages/stack
-    // traces to the client, since they can leak internal paths or
-    // dependency versions useful to an attacker.
+    // Keep SDK and provider details out of client responses.
     console.error('Unexpected simulation error:', err);
-    return NextResponse.json({ error: 'Something went wrong while simulating this transaction.' }, { status: 500 });
+    return NextResponse.json({ error: 'Simulation failed unexpectedly. Retry later.' }, { status: 500 });
   }
 }
 
-// Only POST is supported. Explicitly reject other methods rather than
-// letting Next.js fall through to a default handler.
 export async function GET() {
   return NextResponse.json({ error: 'Method not allowed.' }, { status: 405 });
 }

@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { DragEvent, ClipboardEvent, ChangeEvent } from 'react';
 import type { Network } from '@/lib/validation';
 import { decodeEnvelope, type DecodedEnvelope } from '@/lib/envelope';
+import { MAX_TRANSACTION_XDR_LENGTH } from '@/lib/limits';
 import { formatFee, formatStroopsAsXlm, getSimulationErrorHint } from '@/lib/presentation';
 import { SAMPLE_TESTNET_XDR } from '@/lib/samples';
 
@@ -48,7 +49,6 @@ type RecentSimulation = {
   time: string;
 };
 
-const MAX_CLIENT_XDR_LENGTH = 15_000;
 const MAX_RAW_XDR_INPUT_LENGTH = 30_000;
 const HISTORY_STORAGE_KEY = 'soroban-tx-inspector-history';
 const HISTORY_STORAGE_ERROR = '__history_storage_unavailable__';
@@ -186,7 +186,7 @@ export default function Home() {
       return null;
     }
     const normalizedXdr = cleanXdrInput(xdr);
-    if (normalizedXdr.length > MAX_CLIENT_XDR_LENGTH) {
+    if (normalizedXdr.length > MAX_TRANSACTION_XDR_LENGTH) {
       return null;
     }
     try {
@@ -236,8 +236,8 @@ export default function Home() {
       setError('Paste a transaction envelope (base64 XDR) first.');
       return;
     }
-    if (normalizedXdr.length > MAX_CLIENT_XDR_LENGTH) {
-      setError('That XDR is too long to be a single transaction envelope.');
+    if (normalizedXdr.length > MAX_TRANSACTION_XDR_LENGTH) {
+      setError(`XDR exceeds the ${MAX_TRANSACTION_XDR_LENGTH}-character limit.`);
       return;
     }
 
@@ -273,9 +273,9 @@ export default function Home() {
       return;
     }
     const normalizedXdr = cleanXdrInput(pasted);
-    if (normalizedXdr.length > MAX_CLIENT_XDR_LENGTH) {
+    if (normalizedXdr.length > MAX_TRANSACTION_XDR_LENGTH) {
       setResult(null);
-      setError('That XDR is too long to be a single transaction envelope.');
+      setError(`XDR exceeds the ${MAX_TRANSACTION_XDR_LENGTH}-character limit.`);
       return;
     }
     setXdr(normalizedXdr);
@@ -289,16 +289,16 @@ export default function Home() {
       setError('Choose a .xdr or .txt file.');
       return;
     }
-    if (file.size > MAX_CLIENT_XDR_LENGTH) {
+    if (file.size > MAX_TRANSACTION_XDR_LENGTH) {
       setResult(null);
       setError('That file is too large to be a single transaction envelope.');
       return;
     }
     try {
       const normalizedXdr = cleanXdrInput(await file.text());
-      if (normalizedXdr.length > MAX_CLIENT_XDR_LENGTH) {
+      if (normalizedXdr.length > MAX_TRANSACTION_XDR_LENGTH) {
         setResult(null);
-        setError('That XDR is too long to be a single transaction envelope.');
+        setError(`XDR exceeds the ${MAX_TRANSACTION_XDR_LENGTH}-character limit.`);
         return;
       }
       setXdr(normalizedXdr);
@@ -448,13 +448,9 @@ export default function Home() {
               </button>
             </div>
 
-            <p className="hint">
-              Nothing is signed or submitted. Transaction XDR is sent to this app and forwarded to
-              the selected public RPC provider for simulation.
-            </p>
             <p className="hint privacy-note">
-              The RPC provider receives the XDR and this server&apos;s request metadata, not your
-              browser IP. User-entered custom RPC URLs are not enabled.
+              XDR is forwarded from this server to the selected public RPC provider. It sees the
+              XDR and server metadata, not your browser IP. Custom RPC URLs are disabled.
             </p>
 
             {error && (
@@ -566,8 +562,8 @@ export default function Home() {
                   </div>
                 )}
                 <p className="receipt-note">
-                  Invocation arguments are decoded from XDR. Argument names are inferred only for
-                  a three-argument <code>transfer</code>; other argument labels reflect position.
+                  Args are decoded from XDR; names for three-argument <code>transfer</code> calls
+                  are inferred by position.
                 </p>
               </>
             )}

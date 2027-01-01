@@ -92,7 +92,7 @@ describe('/api/simulate', () => {
     expect(await expectedFailure.json()).toEqual({ error: 'Simulation failed.' });
     expect(unexpectedFailure.status).toBe(500);
     expect(await unexpectedFailure.json()).toEqual({
-      error: 'Something went wrong while simulating this transaction.',
+      error: 'Simulation failed unexpectedly. Retry later.',
     });
     expect(log).toHaveBeenCalled();
     log.mockRestore();
@@ -101,7 +101,7 @@ describe('/api/simulate', () => {
   it('returns retry guidance when the upstream RPC is unavailable', async () => {
     vi.mocked(simulateTransaction).mockRejectedValue(
       new RpcUnavailableError(
-        'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+        'RPC endpoint is rate-limited. Retry shortly.',
         503,
         12,
       ),
@@ -112,7 +112,7 @@ describe('/api/simulate', () => {
     expect(response.status).toBe(503);
     expect(response.headers.get('Retry-After')).toBe('12');
     expect(await response.json()).toEqual({
-      error: 'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+      error: 'RPC endpoint is rate-limited. Retry shortly.',
     });
   });
 

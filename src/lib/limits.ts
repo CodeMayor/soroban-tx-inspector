@@ -1,0 +1,1 @@
+export const MAX_TRANSACTION_XDR_LENGTH = 15_000;

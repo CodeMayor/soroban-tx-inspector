@@ -1,13 +1,7 @@
 import { inspectAuthEntry, Networks, rpc, TransactionBuilder, xdr } from '@stellar/stellar-sdk';
 import type { SimulateRequest } from './validation';
 
-/**
- * SECURITY NOTE: this module never handles secret keys and never signs or
- * submits transactions. It only *simulates* an already-built envelope
- * against a public RPC endpoint (a read-only, side-effect-free call). If you
- * extend this tool to support submission later, that is a materially
- * different trust boundary — treat it as a new review, not an add-on.
- */
+// Keep this module on read-only RPC methods; signing or submission needs a separate review.
 
 const NETWORK_CONFIG = {
   testnet: {
@@ -26,7 +20,7 @@ const NETWORK_CONFIG = {
 
 const RPC_TIMEOUT_MS = 10_000;
 const FEE_ESTIMATE_UNAVAILABLE =
-  'Recent Soroban inclusion-fee statistics are unavailable; the total fee estimate is omitted.';
+  'Recent inclusion-fee data unavailable; total fee estimate omitted.';
 
 export class SimulationError extends Error {}
 
@@ -118,16 +112,16 @@ function mapRpcFailure(error: unknown): RpcUnavailableError {
   const status = getRpcHttpStatus(error);
   if (status === 429) {
     return new RpcUnavailableError(
-      'The RPC endpoint is temporarily rate-limited. Please try again shortly.',
+      'RPC endpoint is rate-limited. Retry shortly.',
       503,
       getRetryAfterSeconds(error) ?? 5,
     );
   }
   if (status !== undefined && status >= 400 && status < 500) {
-    return new RpcUnavailableError('The RPC endpoint rejected the request.', 502);
+    return new RpcUnavailableError('RPC endpoint rejected the request.', 502);
   }
   return new RpcUnavailableError(
-    'The RPC endpoint is temporarily unavailable. Please try again shortly.',
+    'RPC endpoint unavailable. Retry shortly.',
     503,
     5,
   );
@@ -139,7 +133,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
     promise,
     new Promise<T>((_, reject) => {
-      timeout = setTimeout(() => reject(new SimulationError('The network took too long to respond.')), ms);
+      timeout = setTimeout(
+        () => reject(new RpcUnavailableError('RPC timeout. Retry in a few seconds.', 504, 5)),
+        ms,
+      );
     }),
   ]).finally(() => clearTimeout(timeout));
 }
@@ -152,9 +149,7 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
   try {
     transaction = TransactionBuilder.fromXDR(xdr, config.passphrase);
   } catch {
-    // Never echo the raw parser error back to the client — it can leak
-    // internal library details. Give a plain, actionable message instead.
-    throw new SimulationError('Could not parse that as a valid transaction envelope for this network.');
+    throw new SimulationError('Invalid XDR envelope for the selected network.');
   }
 
   const [simulationResult, feeStatsResult, limitsResult] = await Promise.allSettled([
@@ -163,14 +158,10 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
     withTimeout(fetchResourceLimits(server), RPC_TIMEOUT_MS),
   ]);
   if (simulationResult.status === 'rejected') {
-    if (simulationResult.reason instanceof SimulationError) {
-      if (simulationResult.reason.message === 'The network took too long to respond.') {
-        throw new RpcUnavailableError(
-          'The RPC endpoint did not respond in time. Please try again shortly.',
-          504,
-          5,
-        );
-      }
+    if (
+      simulationResult.reason instanceof RpcUnavailableError ||
+      simulationResult.reason instanceof SimulationError
+    ) {
       throw simulationResult.reason;
     }
     throw mapRpcFailure(simulationResult.reason);
@@ -203,13 +194,14 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
 
     if (hasRecentTransactions && typeof inclusionFeeP50 === 'string' && /^\d+$/.test(inclusionFeeP50)) {
       feeEstimateFields.inclusionFeeEstimate = inclusionFeeP50;
+      // P50 is an observed inclusion-fee estimate; the simulated resource fee is additional.
       feeEstimateFields.totalFeeEstimate = (
         BigInt(inclusionFeeP50) + BigInt(response.minResourceFee)
       ).toString();
     } else {
       console.error('Soroban inclusion-fee statistics did not contain a valid recent estimate.');
       feeEstimateFields.feeEstimateError =
-        'The network did not provide a usable recent Soroban inclusion-fee estimate; the total fee estimate is omitted.';
+        'Recent inclusion-fee data unavailable; total fee estimate omitted.';
     }
   }
 
@@ -249,7 +241,7 @@ export async function simulateTransaction({ xdr, network }: SimulateRequest) {
       ? { resourceLimits: limitsResult.value }
       : {
           resourceLimitsError:
-            'The current network resource limits could not be loaded; budget bars are unavailable.',
+            'Network resource limits unavailable; budget bars hidden.',
         }),
     footprint: {
       readOnly: footprint.readOnly.map((key) => ({ xdr: key.toXdr('base64'), json: key.toJson() })),

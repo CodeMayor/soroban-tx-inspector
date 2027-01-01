@@ -1,23 +1,13 @@
-/**
- * Minimal in-memory sliding-window rate limiter.
- *
- * This is intentionally simple and dependency-free, which is enough for a
- * single-instance deployment. It is NOT sufficient once this app runs on
- * more than one server instance/region, because each instance keeps its own
- * counters. If you deploy this behind a multi-instance host (e.g. serverless
- * with multiple concurrent regions), swap this for a shared store such as
- * Upstash Redis or Vercel KV — the swap is isolated to this file.
- */
+/** In-memory sliding window for single-instance deployments; multi-instance hosts need shared storage. */
 
 type Bucket = { count: number; windowStart: number };
 
 const buckets = new Map<string, Bucket>();
 
-const WINDOW_MS = 60_000; // 1 minute window
+const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 20;
 
-// Prevent unbounded memory growth from many distinct IPs over a long
-// process lifetime.
+// Bound memory use when many distinct clients make requests.
 const MAX_TRACKED_KEYS = 5_000;
 
 export function checkRateLimit(key: string): { allowed: boolean; retryAfterMs?: number } {
@@ -26,7 +16,7 @@ export function checkRateLimit(key: string): { allowed: boolean; retryAfterMs?: 
 
   if (!existing || now - existing.windowStart > WINDOW_MS) {
     if (buckets.size >= MAX_TRACKED_KEYS) {
-      buckets.clear(); // coarse but safe: never let this grow unbounded
+      buckets.clear(); // Coarse reset keeps memory bounded.
     }
     buckets.set(key, { count: 1, windowStart: now });
     return { allowed: true };
@@ -40,13 +30,7 @@ export function checkRateLimit(key: string): { allowed: boolean; retryAfterMs?: 
   return { allowed: true };
 }
 
-/**
- * Best-effort client identifier. Never trust this for authentication —
- * X-Forwarded-For can be spoofed by the caller unless you're certain your
- * host (e.g. Vercel) sets it itself and strips client-supplied copies.
- * It's fine here because the only consequence of getting it wrong is a
- * slightly looser rate limit, not an authorization decision.
- */
+/** Best-effort rate-limit key only; X-Forwarded-For is spoofable and must not be used for auth. */
 export function getClientKey(headers: Headers): string {
   const forwardedFor = headers.get('x-forwarded-for');
   const firstIp = forwardedFor?.split(',')[0]?.trim();
